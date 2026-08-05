@@ -1,12 +1,18 @@
+import io
 import math
 import random
 import textwrap
-import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
 import matplotlib.patches as patches
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+import streamlit as st
+
+# Configuração da página web
+st.set_page_config(
+    page_title="Gerador de Atividades NBR 5410 / NBR 5444",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 
 
 def calcular_minimo_tugs(comodo, perimetro, largura):
@@ -415,7 +421,7 @@ def gerar_dados_planta(comodo="Quarto"):
     perimetro = 2 * (largura + comprimento)
     area = (largura / 1000) * (comprimento / 1000)
 
-    # 1. Iluminação (Configuração reestruturada conforme especificações)
+    # 1. Iluminação
     esquema_comandos = []
     lista_lampadas_letras = []
 
@@ -424,14 +430,12 @@ def gerar_dados_planta(comodo="Quarto"):
         lista_lampadas_letras = ["a"]
 
     elif comodo == "Quarto":
-        # 1 lâmpada (70%) ou 2 lâmpadas (30%)
         qtd_lampadas = 1 if random.random() < 0.7 else 2
         if qtd_lampadas == 1:
             tipo_sw = "simples" if random.random() < 0.5 else "paralelo"
             esquema_comandos = [("a", tipo_sw, 1)]
             lista_lampadas_letras = ["a"]
         else:
-            # 2 lâmpadas: 50% mesma sequência ('a','a'), 50% sequências diferentes ('a','b')
             mesma_seq = random.random() < 0.5
             if mesma_seq:
                 tipo_sw = "simples" if random.random() < 0.5 else "paralelo"
@@ -444,20 +448,16 @@ def gerar_dados_planta(comodo="Quarto"):
                 lista_lampadas_letras = ["a", "b"]
 
     elif comodo == "Sala":
-        # 1 a 4 lâmpadas com probabilidade igual (25% cada)
         qtd_lampadas = random.choice([1, 2, 3, 4])
         letras_disponiveis = ["a", "b", "c", "d"]
         
         if qtd_lampadas == 1:
             atribuicao = ["a"]
         else:
-            # Análise combinatória de sequências (50% todas iguais vs 50% distribuição combinatória)
             if random.random() < 0.5:
                 atribuicao = ["a"] * qtd_lampadas
             else:
-                # Sorteio combinatório aleatório de letras para cada lâmpada
                 atribuicao = [random.choice(letras_disponiveis[:qtd_lampadas]) for _ in range(qtd_lampadas)]
-                # Garantir ordenação alfabética relativa
                 mapa_letras = {}
                 count_letra = 0
                 atribuicao_normalizada = []
@@ -470,7 +470,6 @@ def gerar_dados_planta(comodo="Quarto"):
 
         lista_lampadas_letras = atribuicao
         
-        # Agrupar lâmpadas por sequência e aplicar chance de 60% simples e 40% paralelo por sequência
         seq_counts = {}
         for l in atribuicao:
             seq_counts[l] = seq_counts.get(l, 0) + 1
@@ -480,14 +479,12 @@ def gerar_dados_planta(comodo="Quarto"):
             esquema_comandos.append((letra, tipo_sw, seq_counts[letra]))
 
     elif comodo == "Cozinha":
-        # 1 a 3 lâmpadas (probabilidade igual)
         qtd_lampadas = random.choice([1, 2, 3])
         letras_disponiveis = ["a", "b", "c"]
         
         if qtd_lampadas == 1:
             atribuicao = ["a"]
         else:
-            # 50% chance de sequências iguais, 50% de combinação de sequências diferentes
             if random.random() < 0.5:
                 atribuicao = ["a"] * qtd_lampadas
             else:
@@ -504,7 +501,6 @@ def gerar_dados_planta(comodo="Quarto"):
 
         lista_lampadas_letras = atribuicao
         
-        # Cozinha sempre possui interruptores simples
         seq_counts = {}
         for l in atribuicao:
             seq_counts[l] = seq_counts.get(l, 0) + 1
@@ -514,7 +510,6 @@ def gerar_dados_planta(comodo="Quarto"):
 
     num_pontos_luz = len(lista_lampadas_letras)
 
-    # Disposição geométrica das lâmpadas na planta
     coords_lampadas = []
     if num_pontos_luz <= 2:
         for i in range(num_pontos_luz):
@@ -703,7 +698,7 @@ def gerar_dados_planta(comodo="Quarto"):
     x_e, y_e = calcular_pos_entrada(p_entr)
     entrada_info = {"x": x_e, "y": y_e, "parede": p_entr}
 
-    # 6. Slots de Elétrica (TUGs e Interruptores)
+    # 6. Slots de Elétrica
     def pos_valida(x_c, y_c, parede_c):
         if parede_c in paredes_com_porta:
             return False
@@ -775,7 +770,6 @@ def gerar_dados_planta(comodo="Quarto"):
             )
             desc_sw.append(f"Paralelo '{letra}'")
 
-    # Posicionar TUE
     tue_info = None
     if tem_tue:
         slots_tue_validos = [s for s in slots_parede if s[2] == parede_tue]
@@ -788,7 +782,6 @@ def gerar_dados_planta(comodo="Quarto"):
             x_tue, y_tue, p_tue = slots_parede.pop()
             tue_info = {"x": x_tue, "y": y_tue, "parede": p_tue, "legenda": "TUE -3-"}
 
-    # Posicionar TUGs
     num_tugs = calcular_minimo_tugs(comodo, perimetro, largura)
     tugs_info = []
     while len(tugs_info) < num_tugs and slots_parede:
@@ -828,7 +821,7 @@ def gerar_dados_planta(comodo="Quarto"):
     return estado
 
 
-def desenhar_planta_completa(ax, txt_info, estado):
+def desenhar_planta_completa(ax, estado):
     """Desenha no axes fornecido a planta baseada no objeto de estado predefinido."""
     ax.clear()
 
@@ -945,14 +938,12 @@ def desenhar_planta_completa(ax, txt_info, estado):
 
     elementos_cotas = []
 
-    # Desenhar Interruptores
     for sw in estado["interruptores_info"]:
         desenhar_interruptor(
             ax, sw["x"], sw["y"], sw["parede"], sw["letra"], tipo=sw["tipo"]
         )
         elementos_cotas.append({"x": sw["x"], "y": sw["y"], "parede": sw["parede"]})
 
-    # Desenhar TUE
     if estado["tue_info"]:
         tue = estado["tue_info"]
         desenhar_tomada(
@@ -960,7 +951,6 @@ def desenhar_planta_completa(ax, txt_info, estado):
         )
         elementos_cotas.append({"x": tue["x"], "y": tue["y"], "parede": tue["parede"]})
 
-    # Desenhar TUGs
     for tug in estado["tugs_info"]:
         desenhar_tomada(
             ax,
@@ -973,7 +963,6 @@ def desenhar_planta_completa(ax, txt_info, estado):
         )
         elementos_cotas.append({"x": tug["x"], "y": tug["y"], "parede": tug["parede"]})
 
-    # Desenhar Entrada de Energia
     entr = estado["entrada_info"]
     p_entr = entr["parede"]
     x_e, y_e = entr["x"], entr["y"]
@@ -1009,7 +998,7 @@ def desenhar_planta_completa(ax, txt_info, estado):
                 zorder=4,
             )
         )
-    else:  # direita
+    else:
         ax.add_patch(
             plt.Rectangle(
                 (largura - espessura_parede, y_e - tam_ponto / 2),
@@ -1034,7 +1023,6 @@ def desenhar_planta_completa(ax, txt_info, estado):
 
     offset_base, passo_nivel = 1000, 350
 
-    # Superior
     items_sup = sorted(cotas_por_parede["superior"], key=lambda k: k["x"])
     for idx, item in enumerate(items_sup):
         dist_x = item["x"]
@@ -1043,7 +1031,6 @@ def desenhar_planta_completa(ax, txt_info, estado):
         ax.plot([dist_x, dist_x], [comprimento, y_cota + 80], color="black", lw=0.4, zorder=1)
         add_cota(0, y_cota, dist_x, y_cota, f"{dist_x:.0f} mm", text_offset=(0, 80))
 
-    # Inferior
     items_inf = sorted(cotas_por_parede["inferior"], key=lambda k: k["x"])
     for idx, item in enumerate(items_inf):
         dist_x = item["x"]
@@ -1052,7 +1039,6 @@ def desenhar_planta_completa(ax, txt_info, estado):
         ax.plot([dist_x, dist_x], [0, y_cota - 80], color="black", lw=0.4, zorder=1)
         add_cota(0, y_cota, dist_x, y_cota, f"{dist_x:.0f} mm", text_offset=(0, -80))
 
-    # Esquerda
     items_esq = sorted(cotas_por_parede["esquerda"], key=lambda k: -k["y"])
     for idx, item in enumerate(items_esq):
         dist_y = comprimento - item["y"]
@@ -1069,7 +1055,6 @@ def desenhar_planta_completa(ax, txt_info, estado):
             rotation=90,
         )
 
-    # Direita
     items_dir = sorted(cotas_por_parede["direita"], key=lambda k: -k["y"])
     for idx, item in enumerate(items_dir):
         dist_y = comprimento - item["y"]
@@ -1086,7 +1071,6 @@ def desenhar_planta_completa(ax, txt_info, estado):
             rotation=90,
         )
 
-    # Cotas Gerais
     ax.plot([0, 0], [comprimento, comprimento + 600], color="black", lw=0.5)
     ax.plot([largura, largura], [comprimento, comprimento + 600], color="black", lw=0.5)
     add_cota(
@@ -1110,7 +1094,6 @@ def desenhar_planta_completa(ax, txt_info, estado):
         rotation=90,
     )
 
-    # Montar Texto Informativo
     info_texto = (
         f"DADOS CONSTRUTIVOS E ELÉTRICOS DO CÔMODO:\n"
         f"• Cômodo: {comodo} | Área: {area:.2f} m² | Perímetro: {perimetro/1000:.2f} m\n"
@@ -1126,12 +1109,6 @@ def desenhar_planta_completa(ax, txt_info, estado):
         )
     )
 
-    if txt_info is not None:
-        txt_info.config(state="normal")
-        txt_info.delete("1.0", tk.END)
-        txt_info.insert(tk.END, info_texto)
-        txt_info.config(state="disabled")
-
     lim_x_neg = -offset_base - (len(items_esq) * passo_nivel) - 600
     lim_x_pos = largura + offset_base + (len(items_dir) * passo_nivel) + 600
     lim_y_neg = -offset_base - (len(items_inf) * passo_nivel) - 600
@@ -1143,203 +1120,137 @@ def desenhar_planta_completa(ax, txt_info, estado):
     return info_texto
 
 
-# --- INTERFACE E EXPORTAÇÃO PDF ---
+def gerar_pdf_bytes(estado):
+    """Gera o arquivo PDF em memória para download via Streamlit."""
+    buffer = io.BytesIO()
+    fig_pdf = plt.figure(figsize=(8.27, 11.69))
+
+    rect_folha = plt.Rectangle(
+        (0.02, 0.02),
+        0.96,
+        0.96,
+        fill=False,
+        edgecolor="black",
+        lw=2,
+        transform=fig_pdf.transFigure,
+    )
+    fig_pdf.patches.append(rect_folha)
+
+    ax_r1 = fig_pdf.add_axes([0.04, 0.90, 0.92, 0.07])
+    ax_r1.plot([0, 1, 1, 0, 0], [0, 0, 1, 1, 0], color="black", lw=1.5)
+    ax_r1.axis("off")
+
+    ax_r1.text(
+        0.5,
+        0.70,
+        "Elétrica Predial - Adequação para Cômodo",
+        fontsize=13,
+        fontweight="bold",
+        ha="center",
+        va="center",
+    )
+    ax_r1.text(
+        0.03,
+        0.25,
+        "Nome: ____________________________________________________",
+        fontsize=10,
+        ha="left",
+        va="center",
+    )
+    ax_r1.text(
+        0.97,
+        0.25,
+        "Data: __/__/____",
+        fontsize=10,
+        ha="right",
+        va="center",
+    )
+
+    ax_r2 = fig_pdf.add_axes([0.04, 0.28, 0.92, 0.60])
+    rect_r2 = plt.Rectangle(
+        (0.04, 0.28),
+        0.92,
+        0.60,
+        fill=False,
+        edgecolor="black",
+        lw=1.5,
+        transform=fig_pdf.transFigure,
+    )
+    fig_pdf.patches.append(rect_r2)
+
+    info_gerada = desenhar_planta_completa(ax_r2, estado=estado)
+
+    ax_r3 = fig_pdf.add_axes([0.04, 0.04, 0.92, 0.22])
+    ax_r3.plot([0, 1, 1, 0, 0], [0, 0, 1, 1, 0], color="black", lw=1.5)
+    ax_r3.axis("off")
+
+    ax_r3.text(
+        0.02,
+        0.93,
+        info_gerada,
+        fontsize=8,
+        fontfamily="monospace",
+        va="top",
+        ha="left",
+    )
+    ax_r3.plot([0.01, 0.99], [0.42, 0.42], color="gray", lw=0.8, ls="--")
+
+    q1 = "1) Realize a criação, de acordo com as normas técnicas estudadas, do(s) caminho(s) dos eletrodutos de cada circuito presente."
+    q2 = "2) Calcule quantos metros de cabo de fase, neutro, terra e retorno e suas respectivas bitolas para cada circuito dimensionado."
+
+    enunciado_texto = (
+        f"{textwrap.fill(q1, width=80)}\n\n{textwrap.fill(q2, width=80)}"
+    )
+    ax_r3.text(
+        0.02,
+        0.36,
+        enunciado_texto,
+        fontsize=8,
+        fontweight="bold",
+        va="top",
+        ha="left",
+    )
+
+    with PdfPages(buffer) as pdf:
+        pdf.savefig(fig_pdf)
+
+    plt.close(fig_pdf)
+    buffer.seek(0)
+    return buffer.getvalue()
 
 
-class AppEletrica:
+# --- INTERFACE STREAMLIT ---
 
-    def __init__(self, root):
-        self.root = root
-        self.root.title("Gerador de Atividades NBR 5410 / NBR 5444")
-        self.root.geometry("1020x920")
+st.title("⚡ Gerador de Atividades NBR 5410 / NBR 5444")
 
-        self.estado_atual = None
+# Sidebar
+st.sidebar.header("Painel de Controle")
+comodo_selecionado = st.sidebar.selectbox(
+    "Selecione o Cômodo:", ["Quarto", "Sala", "Cozinha", "Banheiro"]
+)
 
-        frame_topo = ttk.Frame(root, padding=10)
-        frame_topo.pack(side=tk.TOP, fill=tk.X)
+# Inicializar o estado na sessão do Streamlit
+if "estado_atual" not in st.session_state:
+    st.session_state.estado_atual = gerar_dados_planta(comodo=comodo_selecionado)
 
-        lbl_comodo = ttk.Label(
-            frame_topo, text="Selecione o Cômodo:", font=("Arial", 10, "bold")
-        )
-        lbl_comodo.pack(side=tk.LEFT, padx=5)
+if st.sidebar.button("🔄 Gerar Nova Planta"):
+    st.session_state.estado_atual = gerar_dados_planta(comodo=comodo_selecionado)
 
-        self.combo_comodo = ttk.Combobox(
-            frame_topo,
-            values=["Quarto", "Sala", "Cozinha", "Banheiro"],
-            state="readonly",
-        )
-        self.combo_comodo.current(0)
-        self.combo_comodo.pack(side=tk.LEFT, padx=5)
+# Renderizar a Figura principal na tela
+fig, ax = plt.subplots(figsize=(8.5, 5.5), dpi=100)
+info_texto = desenhar_planta_completa(ax, st.session_state.estado_atual)
 
-        btn_gerar = ttk.Button(
-            frame_topo, text="Gerar Imagem", command=self.gerar_planta
-        )
-        btn_gerar.pack(side=tk.LEFT, padx=10)
+st.pyplot(fig)
 
-        btn_exportar = ttk.Button(
-            frame_topo, text="Exportar em PDF", command=self.exportar_pdf
-        )
-        btn_exportar.pack(side=tk.LEFT, padx=10)
+# Caixa de Informações
+st.subheader("📋 Dados Construtivos e Elétricos")
+st.text_area("Informações do Exercício:", value=info_texto, height=160, disabled=True)
 
-        self.fig, self.ax = plt.subplots(figsize=(8.5, 5.5), dpi=100)
-        self.ax.axis("off")
-
-        self.canvas = FigureCanvasTkAgg(self.fig, master=root)
-        self.canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
-
-        frame_bottom = ttk.Frame(root, padding=5)
-        frame_bottom.pack(side=tk.BOTTOM, fill=tk.X, padx=10, pady=5)
-
-        self.txt_info = tk.Text(
-            frame_bottom,
-            height=7,
-            font=("Consolas", 10),
-            bg="#f8f9fa",
-            fg="#212529",
-            wrap=tk.WORD,
-            relief="sunken",
-            bd=1,
-        )
-        self.txt_info.insert(
-            tk.END,
-            "Clique em 'Gerar Imagem' para criar a planta do exercício com cotagem completa.",
-        )
-        self.txt_info.config(state="disabled")
-        self.txt_info.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-
-        scrollbar = ttk.Scrollbar(
-            frame_bottom, orient="vertical", command=self.txt_info.yview
-        )
-        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
-        self.txt_info.config(yscrollcommand=scrollbar.set)
-
-    def gerar_planta(self):
-        comodo_selecionado = self.combo_comodo.get()
-        self.estado_atual = gerar_dados_planta(comodo=comodo_selecionado)
-        desenhar_planta_completa(self.ax, self.txt_info, self.estado_atual)
-        self.canvas.draw()
-
-    def exportar_pdf(self):
-        if not self.estado_atual:
-            messagebox.showwarning(
-                "Atenção", "Gere uma imagem primeiro antes de exportar o PDF."
-            )
-            return
-
-        caminho_arquivo = filedialog.asksaveasfilename(
-            defaultextension=".pdf",
-            filetypes=[("Arquivos PDF", "*.pdf")],
-            title="Salvar Exercício em PDF",
-        )
-
-        if not caminho_arquivo:
-            return
-
-        try:
-            fig_pdf = plt.figure(figsize=(8.27, 11.69))
-
-            rect_folha = plt.Rectangle(
-                (0.02, 0.02),
-                0.96,
-                0.96,
-                fill=False,
-                edgecolor="black",
-                lw=2,
-                transform=fig_pdf.transFigure,
-            )
-            fig_pdf.patches.append(rect_folha)
-
-            ax_r1 = fig_pdf.add_axes([0.04, 0.90, 0.92, 0.07])
-            ax_r1.plot([0, 1, 1, 0, 0], [0, 0, 1, 1, 0], color="black", lw=1.5)
-            ax_r1.axis("off")
-
-            ax_r1.text(
-                0.5,
-                0.70,
-                "Elétrica Predial - Adequação para Cômodo",
-                fontsize=13,
-                fontweight="bold",
-                ha="center",
-                va="center",
-            )
-            ax_r1.text(
-                0.03,
-                0.25,
-                "Nome: ____________________________________________________",
-                fontsize=10,
-                ha="left",
-                va="center",
-            )
-            ax_r1.text(
-                0.97,
-                0.25,
-                "Data: __/__/____",
-                fontsize=10,
-                ha="right",
-                va="center",
-            )
-
-            ax_r2 = fig_pdf.add_axes([0.04, 0.28, 0.92, 0.60])
-            rect_r2 = plt.Rectangle(
-                (0.04, 0.28),
-                0.92,
-                0.60,
-                fill=False,
-                edgecolor="black",
-                lw=1.5,
-                transform=fig_pdf.transFigure,
-            )
-            fig_pdf.patches.append(rect_r2)
-
-            info_gerada = desenhar_planta_completa(
-                ax_r2, None, estado=self.estado_atual
-            )
-
-            ax_r3 = fig_pdf.add_axes([0.04, 0.04, 0.92, 0.22])
-            ax_r3.plot([0, 1, 1, 0, 0], [0, 0, 1, 1, 0], color="black", lw=1.5)
-            ax_r3.axis("off")
-
-            ax_r3.text(
-                0.02,
-                0.93,
-                info_gerada,
-                fontsize=8,
-                fontfamily="monospace",
-                va="top",
-                ha="left",
-            )
-            ax_r3.plot([0.01, 0.99], [0.42, 0.42], color="gray", lw=0.8, ls="--")
-
-            q1 = "1) Realize a criação, de acordo com as normas técnicas estudadas, do(s) caminho(s) dos eletrodutos de cada circuito presente."
-            q2 = "2) Calcule quantos metros de cabo de fase, neutro, terra e retorno e suas respectivas bitolas para cada circuito dimensionado."
-
-            enunciado_texto = (
-                f"{textwrap.fill(q1, width=80)}\n\n{textwrap.fill(q2, width=80)}"
-            )
-            ax_r3.text(
-                0.02,
-                0.36,
-                enunciado_texto,
-                fontsize=8,
-                fontweight="bold",
-                va="top",
-                ha="left",
-            )
-
-            with PdfPages(caminho_arquivo) as pdf:
-                pdf.savefig(fig_pdf)
-
-            plt.close(fig_pdf)
-            messagebox.showinfo(
-                "Sucesso", f"PDF gerado com sucesso em:\n{caminho_arquivo}"
-            )
-        except Exception as e:
-            messagebox.showerror(
-                "Erro", f"Não foi possível gerar o PDF:\n{str(e)}"
-            )
-
-
-if __name__ == "__main__":
-    root = tk.Tk()
-    app = AppEletrica(root)
-    root.mainloop()
+# Exportação em PDF
+pdf_bytes = gerar_pdf_bytes(st.session_state.estado_atual)
+st.sidebar.download_button(
+    label="📄 Exportar Exercício em PDF",
+    data=pdf_bytes,
+    file_name=f"exercicio_eletrica_{comodo_selecionado.lower()}.pdf",
+    mime="application/pdf",
+)
